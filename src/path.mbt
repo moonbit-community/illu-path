@@ -12,7 +12,7 @@ fn parse_windows_relative_path(
     lexmatch rest with longest {
       // pattern: <path_component><backslashes>
       // backslashes elimination
-      ((("[^\\]+" as s) "(\\)+") as all, r) => {
+      (((re"^[^\\]+" as s) + re"(\\)+") as all, after=r) => {
         match s {
           "." => ()
           ".." =>
@@ -31,7 +31,7 @@ fn parse_windows_relative_path(
         rest = r
       }
       // pattern: <dot-dot>
-      "\.\." => {
+      re"^\.\.$" => {
         match (directory.pop(), root_eliminate) {
           (Some(WinPathComponent("..")), _) => {
             directory.push(WinPathComponent(".."))
@@ -44,8 +44,8 @@ fn parse_windows_relative_path(
         break None
       }
       // pattern: <dot>
-      "\." => break None
-      ((("\.?[^\\]+" as base) "\." ("[^.\\]+" as extension)) as filename) =>
+      re"^\.$" => break None
+      (((re"^\.?[^\\]+" as base) + re"\." + (re"[^.\\]+$" as extension)) as filename) =>
         match kind {
           File => break Some(WinFile::new(base~, extension~))
           Directory => {
@@ -53,7 +53,7 @@ fn parse_windows_relative_path(
             break None
           }
         }
-      ("\.?[^\\.]+" as base) =>
+      (re"^\.?[^\\.]+$" as base) =>
         match kind {
           File => break Some(WinFile::new(base~))
           Directory => {
@@ -61,7 +61,7 @@ fn parse_windows_relative_path(
             break None
           }
         }
-      "$" => break None
+      re"^$" => break None
       _ => raise PathError(start~, message="Invalid Windows path")
     }
   }
@@ -82,7 +82,7 @@ fn parse_unix_relative_path(
     lexmatch rest with longest {
       // pattern: <path_component><slashes>
       // slashes elimination
-      ((("[^/]+" as s) "(/)+") as all, r) => {
+      (((re"^[^/]+" as s) + re"(/)+") as all, after=r) => {
         match s {
           "." => ()
           ".." =>
@@ -101,7 +101,7 @@ fn parse_unix_relative_path(
         rest = r
       }
       // pattern: <dot-dot>
-      "\.\." => {
+      re"^\.\.$" => {
         match (directory.pop(), root_eliminate) {
           (Some(UnixPathComponent("..")), _) => {
             directory.push(UnixPathComponent(".."))
@@ -114,8 +114,8 @@ fn parse_unix_relative_path(
         break None
       }
       // pattern: <dot>
-      "\." => break None
-      (("\.?[^/]+" as base) "\." ("[^/]+" as extension)) =>
+      re"^\.$" => break None
+      ((re"^\.?[^/]+" as base) + re"\." + (re"[^/]+$" as extension)) =>
         match kind {
           File => break Some(UnixFile::new(base~, extension~))
           Directory => {
@@ -125,7 +125,7 @@ fn parse_unix_relative_path(
             break None
           }
         }
-      ("\.?[^/.]+" as base) =>
+      (re"^\.?[^/.]+$" as base) =>
         match kind {
           File => break Some(UnixFile::new(base~))
           Directory => {
@@ -133,7 +133,7 @@ fn parse_unix_relative_path(
             break None
           }
         }
-      "$" => break None
+      re"^$" => break None
       _ => raise PathError(start~, message="Invalid Unix path")
     }
   }
@@ -162,11 +162,11 @@ pub fn Path::parse(
     //-----------------------------------------------------------------------------
     // this pattern exect match the whole path string
     // pattern: `\\?\<symlink>`
-    ("\\\\\?\\" ("[^\\]+" as symlink)) =>
+    (re"^\\\\\?\\" + (re"[^\\]+$" as symlink)) =>
       win_path(prefix=VerbatimSymlink(symlink=symlink.to_owned()))
     // this pattern exect match the whole path string
     // pattern: `\\?\UNC\<hostname>\<shared_folder>`
-    ("\\\\\?UNC\\" ("[^\\]+" as hostname) "\\" ("[^\\]+" as shared_folder)) =>
+    (re"^\\\\\?UNC\\" + (re"[^\\]+" as hostname) + re"\\" + (re"[^\\]+$" as shared_folder)) =>
       win_path(
         prefix=VerbatimUNC(
           hostname=hostname.to_owned(),
@@ -175,7 +175,7 @@ pub fn Path::parse(
       )
     // this pattern exect match the whole path string
     // pattern: `\\<hostname>\<shared_folder>`
-    ("\\\\" ("[^\\]+" as hostname) "\\" ("[^\\]+" as shared_folder)) =>
+    (re"^\\\\" + (re"[^\\]+" as hostname) + re"\\" + (re"[^\\]+$" as shared_folder)) =>
       win_path(
         prefix=UNC(
           hostname=hostname.to_owned(),
@@ -184,29 +184,29 @@ pub fn Path::parse(
       )
     // this pattern exect match the whole path string
     // pattern: `\\.\<device>`
-    ("\\\\\.\\" ("[^\\]+" as device)) =>
+    (re"^\\\\\.\\" + (re"[^\\]+$" as device)) =>
       win_path(prefix=DeviceNS(device=device.to_owned()))
     // this pattern exect match the whole path string
     // pattern: `\\?\<letter>:\`
     //
     // backslashes elimination
-    ("\\\\\?\\" ("[a-zA-Z]" as letter) ":(\\)+") =>
+    (re"^\\\\\?\\" + (re"[a-zA-Z]" as letter) + re":(\\)+$") =>
       win_path(prefix=VerbatimVolumeLetter(letter))
     // this pattern exect match the whole path string
     // pattern: `<letter>:\`
     // 
     // backslashes elimination
-    (("[a-zA-Z]" as letter) ":(\\)+") => win_path(prefix=VolumeLetter(letter))
+    ((re"^[a-zA-Z]" as letter) + re":(\\)+$") => win_path(prefix=VolumeLetter(letter))
     // this pattern exect match the whole path string
     // pattern: `\\?\` followed by relative path components
-    ("\\\\\?\\" "\\|\.\.|\.") =>
+    (re"^\\\\\?\\" + re"(?:\\|\.\.|\.)$") =>
       raise PathError(
         start=0,
         message="Invalid Windows path: Verbatim prefix can use for relative path",
       )
     // this pattern exect match the whole path string
     // pattern: `\\?\Volume{<guid>}`
-    ("\\\\\?\\Volume[{]" ("[^}]+" as guid) "[}]") =>
+    (re"^\\\\\?\\Volume[{]" + (re"[^}]+" as guid) + re"[}]$") =>
       win_path(prefix=VerbatimVolumeGUID(guid.to_owned()))
     //-----------------------------------------------------------------------------
     // with <rest_of_path>
@@ -214,7 +214,7 @@ pub fn Path::parse(
     // pattern: `\\?\<symlink>\<rest_of_path>`
     //
     // backslashes elimination
-    (("\\\\\?\\" ("[^\\]+" as symlink) "(\\)+") as prefix, rest) => {
+    ((re"^\\\\\?\\" + (re"[^\\]+" as symlink) + re"(\\)+") as prefix, after=rest) => {
       // Warning: won't check the symlink name here
       let (directory, file) = parse_windows_relative_path(
         rest,
@@ -233,13 +233,13 @@ pub fn Path::parse(
     // backslashes elimination
     (
       (
-        "\\\\\?UNC\\"
-        ("[^\\]+" as hostname)
-        "\\"
-        ("[^\\]+" as shared_folder)
-        "(\\)+"
+        re"^\\\\\?UNC\\" +
+        (re"[^\\]+" as hostname) +
+        re"\\" +
+        (re"[^\\]+" as shared_folder) +
+        re"(\\)+"
       ) as prefix,
-      rest
+      after=rest
     ) => {
       // Warning: won't check the hostname and shared_folder here
       let (directory, file) = parse_windows_relative_path(
@@ -261,8 +261,8 @@ pub fn Path::parse(
     //
     // backslashes elimination
     (
-      ("\\\\" ("[^\\]+" as hostname) "\\" ("[^\\]+" as shared_folder) "(\\)+") as prefix,
-      rest
+      (re"^\\\\" + (re"[^\\]+" as hostname) + re"\\" + (re"[^\\]+" as shared_folder) + re"(\\)+") as prefix,
+      after=rest
     ) => {
       // Warning: won't check the hostname and shared_folder here
       let (directory, file) = parse_windows_relative_path(
@@ -281,7 +281,7 @@ pub fn Path::parse(
       )
     }
     // pattern: `\\?\Volume{<guid>}<rest_of_path>`
-    (("\\\\\?\\Volume[{]" ("[^}]+" as guid) "[}]") as prefix, rest) => {
+    ((re"^\\\\\?\\Volume[{]" + (re"[^}]+" as guid) + re"[}]") as prefix, after=rest) => {
       let (directory, file) = parse_windows_relative_path(
         rest,
         start=prefix.char_length(),
@@ -293,7 +293,7 @@ pub fn Path::parse(
     // pattern: `\\.\<device>\<rest_of_path>`
     //
     // backslashes elimination
-    (("\\\\\.\\" ("[^\\]+" as device) "(\\)+") as prefix, rest) => {
+    ((re"^\\\\\.\\" + (re"[^\\]+" as device) + re"(\\)+") as prefix, after=rest) => {
       // check the device name here
       let (directory, file) = parse_windows_relative_path(
         rest,
@@ -306,7 +306,7 @@ pub fn Path::parse(
     // pattern: `\\?\<letter>:\<rest_of_path>`
     //
     // backslashes elimination
-    (("\\\\\?\\" ("[a-zA-Z]" as letter) ":(\\)+") as prefix, rest) => {
+    ((re"^\\\\\?\\" + (re"[a-zA-Z]" as letter) + re":(\\)+") as prefix, after=rest) => {
       let (directory, file) = parse_windows_relative_path(
         rest,
         start=prefix.char_length(),
@@ -316,7 +316,7 @@ pub fn Path::parse(
       win_path(prefix=VerbatimVolumeLetter(letter), directory~, file?)
     }
     // pattern: `\\?\` followed by relative path components
-    ("\\\\\?\\" "\\|\.\.|\.", _) =>
+    (re"^\\\\\?\\" + re"(?:\\|\.\.|\.)", after=_) =>
       raise PathError(
         start=0,
         message="Invalid Windows path: Verbatim prefix can use for relative path",
@@ -324,7 +324,7 @@ pub fn Path::parse(
     // pattern: `<letter>:\<rest_of_path>`
     //
     // backslashes elimination
-    ((("[a-zA-Z]" as letter) ":(\\)+") as prefix, rest) => {
+    (((re"^[a-zA-Z]" as letter) + re":(\\)+") as prefix, after=rest) => {
       let (directory, file) = parse_windows_relative_path(
         rest,
         start=prefix.char_length(),
@@ -336,7 +336,7 @@ pub fn Path::parse(
     // current path 
     // syntax: `.\<rest_of_path>`
     // backslashes elimination
-    ("\.(\\)+" as prefix, rest) => {
+    (re"^\.(\\)+" as prefix, after=rest) => {
       let (directory, file) = parse_windows_relative_path(
         rest,
         start=prefix.char_length(),
@@ -347,7 +347,7 @@ pub fn Path::parse(
     }
     // syntax: `<path_component>\<rest_of_path>`
     // backslashes elimination
-    ("[^\\]+(\\)+", _) => {
+    (re"^[^\\]+(\\)+", after=_) => {
       let (directory, file) = parse_windows_relative_path(
         path,
         start=0,
@@ -360,7 +360,7 @@ pub fn Path::parse(
     // current path
     // syntax: `./<rest_of_path>`
     // slashes elimination 
-    ("\./+" as prefix, rest) => {
+    (re"^\./+" as prefix, after=rest) => {
       let (directory, file) = parse_unix_relative_path(
         rest,
         start=prefix.char_length(),
@@ -371,7 +371,7 @@ pub fn Path::parse(
     }
     // syntax: `<path_component>/<rest_of_path>`
     // slashes elimination
-    ("[^/]+/+", _) => {
+    (re"^[^/]+/+", after=_) => {
       let (directory, file) = parse_unix_relative_path(
         path,
         start=0,
@@ -385,7 +385,7 @@ pub fn Path::parse(
     // syntax: `\<rest_of_path>`
     // Warning: here doesn't support backslash elimination, 
     //          because prefix backslashes elimination is conflicted with UNC path format
-    ("\\", rest) => {
+    (re"^\\", after=rest) => {
       let (directory, file) = parse_windows_relative_path(
         rest,
         start=1,
@@ -399,7 +399,7 @@ pub fn Path::parse(
     // syntax: `/<rest_of_path>` or `/{3,}<rest_of_path>`
     //
     // slashes elimination
-    ("/|/{3,}", rest) => {
+    (re"^(?:/|/{3,})", after=rest) => {
       let (directory, file) = parse_unix_relative_path(
         rest,
         start=1,
@@ -410,7 +410,7 @@ pub fn Path::parse(
     }
     // syntax: `//<rest_of_path>
     // 
-    ("//", rest) => {
+    (re"^//", after=rest) => {
       let (directory, file) = parse_unix_relative_path(
         rest,
         start=1,
@@ -688,7 +688,7 @@ pub fn Path::file(self : Path) -> File[String]? {
 ///|
 pub fn Path::prefix(self : Path) -> String {
   match self {
-    WPath({ prefix, .. }) => prefix.to_string()
+    WPath({ prefix, .. }) => Show::to_string(prefix)
     UPath({ prefix: Root, .. }) => "/"
     UPath({ prefix: SlashSlash, .. }) => "//"
     UPath({ prefix: None, .. }) => ""
