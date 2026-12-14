@@ -1,18 +1,20 @@
 ///|
+#derive(ToJson, Hash, Eq)
 pub(all) enum Path {
   WPath(WinPath)
   UPath(UnixPath)
-} derive(ToJson, Hash, Eq)
+}
 
 ///|
 /// [Microsoft Naming a Volume](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-volume)
 /// [Microsoft Naming Files, Paths, and Namespaces](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file)
 /// [Microsoft Maximum Path Length Limitation](https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation)
+#derive(ToJson, Hash, Eq)
 pub struct WinPath {
   prefix : WinPrefix
   directory : WinDirectory
   file : WinFile?
-} derive(ToJson, Hash, Eq)
+}
 
 ///|
 /// 
@@ -38,6 +40,7 @@ pub struct WinPath {
 /// > Because you cannot use the "\\?\" prefix with a relative path, 
 /// > relative paths are always limited to a total of MAX_PATH characters.
 /// 
+#derive(ToJson, Hash, Eq)
 pub(all) enum WinPrefix {
   /// Syntax: `\`
   ///
@@ -80,9 +83,10 @@ pub(all) enum WinPrefix {
   /// Warning: this letter is case-insensitive.
   VolumeLetter(Char)
   None
-} derive(ToJson, Hash, Eq)
+}
 
 ///|
+#derive(ToJson, Hash, Eq)
 pub(all) enum UnixPrefix {
   /// Syntax: `/` or `/{3,}`
   ///
@@ -97,23 +101,25 @@ pub(all) enum UnixPrefix {
   /// > although more than two leading <slash> characters shall be treated as a single <slash> character.
   SlashSlash
   None
-} derive(ToJson, Hash, Eq)
+}
 
 ///|
 /// [Posix 4.13 Pathname Resolution](https://pubs.opengroup.org/onlinepubs/9699919799/basedefs/V1_chap04.html#tag_04_13)
 /// 
 /// 
+#derive(ToJson, Hash, Eq)
 pub struct UnixPath {
   prefix : UnixPrefix
   directory : UnixDirectory
   file : UnixFile?
-} derive(ToJson, Hash, Eq)
+}
 
 ///|
+#derive(ToJson, Hash, Eq)
 pub struct File[Component] {
   base : Component
   extension : Component?
-} derive(ToJson, Hash, Eq)
+}
 
 ///|
 pub type WinDirectory = Directory[WinPathComponent]
@@ -128,27 +134,30 @@ pub type WinFile = File[WinPathComponent]
 pub type UnixFile = File[UnixPathComponent]
 
 ///|
-struct Directory[Component](FixedArray[Component]) derive(ToJson, Hash, Eq)
+#derive(ToJson, Hash, Eq)
+struct Directory[Component](FixedArray[Component])
 
 ///|
-struct WinPathComponent(String) derive(ToJson, Hash, Eq)
+#derive(ToJson, Hash, Eq)
+struct WinPathComponent(String)
 
 ///|
-struct UnixPathComponent(String) derive(ToJson, Hash, Eq)
+#derive(ToJson, Hash, Eq)
+struct UnixPathComponent(String)
 
 ///|
 trait PlatformPath {
-  from(s : StringView) -> Self raise PathError
+  fn from(s : StringView) -> Self raise PathError
 }
 
 ///|
-pub impl PlatformPath for WinPathComponent with from(s) {
+pub impl PlatformPath for WinPathComponent with fn from(s) {
   WinPathComponent::from(s, start=0)
 }
 
 ///|
 pub(all) suberror PathError {
-  PathError(start~ : Int, message~ : String)
+  PathError(start~ : Int32, message~ : String)
 }
 
 ///|
@@ -183,7 +192,7 @@ fn is_windows_reserved_character(ch : Char) -> Bool {
     | '?'
     | '*'
     | '\u0000'
-    | '\u0001'..='\u001F' => true
+    | '\u0001'..<='\u001F' => true
     _ => false
   }
 }
@@ -194,13 +203,13 @@ enum PathBuilder {
     prefix~ : WinPrefix,
     directory~ : Array[WinPathComponent],
     mut basename~ : WinPathComponent?,
-    mut extension~ : WinPathComponent?
+    mut extension~ : WinPathComponent?,
   )
   UPathBuilder(
     prefix~ : UnixPrefix,
     directory~ : Array[UnixPathComponent],
     mut basename~ : UnixPathComponent?,
-    mut extension~ : UnixPathComponent?
+    mut extension~ : UnixPathComponent?,
   )
 }
 

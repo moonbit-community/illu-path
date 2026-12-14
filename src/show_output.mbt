@@ -1,22 +1,22 @@
 ///|
 trait IsString {
-  to_string(Self) -> String
+  fn to_string(Self) -> String
 }
 
 ///|
-pub impl IsString for StringView with to_string(self) = "%identity"
+pub impl IsString for StringView with fn to_string(self) = "%identity"
 
 ///|
-pub impl IsString for String with to_string(self) = "%identity"
+pub impl IsString for String with fn to_string(self) = "%identity"
 
 ///|
-pub impl IsString for WinPathComponent with to_string(self) = "%identity"
+pub impl IsString for WinPathComponent with fn to_string(self) = "%identity"
 
 ///|
-pub impl IsString for UnixPathComponent with to_string(self) = "%identity"
+pub impl IsString for UnixPathComponent with fn to_string(self) = "%identity"
 
 ///|
-pub impl[A : IsString] Show for Directory[A] with output(self, logger) {
+pub impl[A : IsString] Show for Directory[A] with fn output(self, logger) {
   for component in self {
     logger.write_string(component.to_string())
     logger.write_char('/')
@@ -24,23 +24,23 @@ pub impl[A : IsString] Show for Directory[A] with output(self, logger) {
 }
 
 ///|
-pub impl Show for WinPathComponent with output(self, logger) {
+pub impl Show for WinPathComponent with fn output(self, logger) {
   logger.write_string(self.0)
 }
 
 ///|
-pub impl Show for WinPathComponent with to_string(self) = "%identity"
+pub impl Show for WinPathComponent with fn to_string(self) = "%identity"
 
 ///|
-pub impl Show for UnixPathComponent with output(self, logger) {
+pub impl Show for UnixPathComponent with fn output(self, logger) {
   logger.write_string(self.0)
 }
 
 ///|
-pub impl Show for UnixPathComponent with to_string(self) = "%identity"
+pub impl Show for UnixPathComponent with fn to_string(self) = "%identity"
 
 ///|
-pub impl Show for PathError with output(self, logger) {
+pub impl Show for PathError with fn output(self, logger) {
   match self {
     PathError(start~, message~) => {
       logger.write_string("PathError(start=")
@@ -53,7 +53,7 @@ pub impl Show for PathError with output(self, logger) {
 }
 
 ///|
-pub impl Show for PathStyle with output(self, logger) {
+pub impl Show for PathStyle with fn output(self, logger) {
   match self {
     Win => logger.write_string("Win")
     Unix => logger.write_string("Unix")
@@ -62,7 +62,7 @@ pub impl Show for PathStyle with output(self, logger) {
 }
 
 ///|
-pub impl[A : IsString] Show for File[A] with output(self, logger) {
+pub impl[A : IsString] Show for File[A] with fn output(self, logger) {
   logger.write_string(self.base.to_string())
   if self.extension is Some(ext) {
     logger.write_char('.')
@@ -102,7 +102,7 @@ const UncPrefix : String =
 const BackSlash : Char = '\\'
 
 ///|
-pub impl Show for WinPrefix with output(self, logger) {
+pub impl Show for WinPrefix with fn output(self, logger) {
   match self {
     Root => logger.write_char(BackSlash)
     VerbatimSymlink(symlink~) => {
@@ -151,9 +151,9 @@ pub impl Show for WinPrefix with output(self, logger) {
 pub fn WinPath::output(
   self : WinPath,
   logger : &Logger,
-  kind? : PathKind = Directory,
+  kind~ : PathKind = Directory,
 ) -> Unit {
-  let { prefix, directory, file } = self
+  let { prefix, directory, file, } = self
   logger.write_object(prefix)
   match (file, kind) {
     (Some(file), _) => {
@@ -184,7 +184,7 @@ pub fn WinPath::output(
 }
 
 ///|
-pub impl Show for WinPath with output(self, logger) {
+pub impl Show for WinPath with fn output(self, logger) {
   WinPath::output(self, logger)
 }
 
@@ -195,9 +195,9 @@ const Slash = '/'
 pub fn UnixPath::output(
   self : UnixPath,
   logger : &Logger,
-  kind? : PathKind = Directory,
+  kind~ : PathKind = Directory,
 ) -> Unit {
-  let { prefix, directory, file } = self
+  let { prefix, directory, file, } = self
   match prefix {
     Root => logger.write_char(Slash)
     SlashSlash => logger.write_string("//")
@@ -232,7 +232,7 @@ pub fn UnixPath::output(
 }
 
 ///|
-pub impl Show for UnixPath with output(self, logger) {
+pub impl Show for UnixPath with fn output(self, logger) {
   UnixPath::output(self, logger)
 }
 
@@ -240,7 +240,7 @@ pub impl Show for UnixPath with output(self, logger) {
 pub fn Path::output(
   self : Path,
   logger : &Logger,
-  kind? : PathKind = Directory,
+  kind~ : PathKind = Directory,
 ) -> Unit {
   match self {
     UPath(path) => UnixPath::output(path, logger, kind~)
@@ -249,7 +249,7 @@ pub fn Path::output(
 }
 
 ///|
-pub impl Show for Path with output(self, logger) {
+pub impl Show for Path with fn output(self, logger) {
   match self {
     UPath(path) => logger.write_object(path)
     WPath(path) => logger.write_object(path)
@@ -260,7 +260,7 @@ pub impl Show for Path with output(self, logger) {
 pub fn PathBuilder::output(
   self : PathBuilder,
   logger : &Logger,
-  kind? : PathKind = Directory,
+  kind~ : PathKind = Directory,
 ) -> Unit {
   match self {
     UPathBuilder(prefix~, directory~, basename~, extension~) => {
@@ -337,13 +337,13 @@ pub fn PathBuilder::output(
 }
 
 ///|
-pub impl Show for PathBuilder with output(self, logger) {
+pub impl Show for PathBuilder with fn output(self, logger) {
   PathBuilder::output(self, logger)
 }
 
 ///|
-pub fn Path::to_string(self : Path, kind? : PathKind = Directory) -> String {
-  let logger = StringBuilder::new()
+pub fn Path::to_string(self : Path, kind~ : PathKind = Directory) -> String {
+  let logger = StringBuilder::StringBuilder()
   Path::output(self, logger, kind~)
   logger.to_string()
 }
@@ -351,9 +351,9 @@ pub fn Path::to_string(self : Path, kind? : PathKind = Directory) -> String {
 ///|
 pub fn WinPath::to_string(
   self : WinPath,
-  kind? : PathKind = Directory,
+  kind~ : PathKind = Directory,
 ) -> String {
-  let logger = StringBuilder::new()
+  let logger = StringBuilder::StringBuilder()
   WinPath::output(self, logger, kind~)
   logger.to_string()
 }
@@ -361,9 +361,9 @@ pub fn WinPath::to_string(
 ///|
 pub fn UnixPath::to_string(
   self : UnixPath,
-  kind? : PathKind = Directory,
+  kind~ : PathKind = Directory,
 ) -> String {
-  let logger = StringBuilder::new()
+  let logger = StringBuilder::StringBuilder()
   UnixPath::output(self, logger, kind~)
   logger.to_string()
 }
@@ -371,9 +371,9 @@ pub fn UnixPath::to_string(
 ///|
 pub fn PathBuilder::to_string(
   self : PathBuilder,
-  kind? : PathKind = Directory,
+  kind~ : PathKind = Directory,
 ) -> String {
-  let logger = StringBuilder::new()
+  let logger = StringBuilder::StringBuilder()
   PathBuilder::output(self, logger, kind~)
   logger.to_string()
 }
