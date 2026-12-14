@@ -1,31 +1,31 @@
 ///|
 pub fn PathBuilder::from_path(path : Path) -> PathBuilder {
   match path {
-    UPath({ prefix, directory, file }) => {
+    UPath({ prefix, directory, file, }) => {
       let directory = Array::from_fixed_array(directory.0)
       let mut basename = Option::None
       let mut extension = Option::None
       match file {
         None => ()
-        Some({ base, extension: Some(ext) }) => {
+        Some({ base, extension: Some(ext), }) => {
           basename = Some(base)
           extension = Some(ext)
         }
-        Some({ base, extension: None }) => basename = Some(base)
+        Some({ base, extension: None, }) => basename = Some(base)
       }
       PathBuilder::UPathBuilder(prefix~, directory~, basename~, extension~)
     }
-    WPath({ prefix, directory, file }) => {
+    WPath({ prefix, directory, file, }) => {
       let directory = Array::from_fixed_array(directory.0)
       let mut basename = Option::None
       let mut extension = Option::None
       match file {
         None => ()
-        Some({ base, extension: Some(ext) }) => {
+        Some({ base, extension: Some(ext), }) => {
           basename = Some(base)
           extension = Some(ext)
         }
-        Some({ base, extension: None }) => basename = Some(base)
+        Some({ base, extension: None, }) => basename = Some(base)
       }
       PathBuilder::WPathBuilder(prefix~, directory~, basename~, extension~)
     }
@@ -38,18 +38,18 @@ pub fn PathBuilder::to_path(self : PathBuilder) -> Path {
     WPathBuilder(prefix~, directory~, basename~, extension~) => {
       let directory : Directory[_] = FixedArray::from_array(directory)
       let file = match basename {
-        Some(base) => Some(File::{ base, extension })
+        Some(base) => Some(File::{ base, extension, })
         None => None
       }
-      Path::WPath({ prefix, directory, file })
+      Path::WPath({ prefix, directory, file, })
     }
     UPathBuilder(prefix~, directory~, basename~, extension~) => {
       let directory : Directory[_] = FixedArray::from_array(directory)
       let file = match basename {
-        Some(base) => Some(File::{ base, extension })
+        Some(base) => Some(File::{ base, extension, })
         None => None
       }
-      Path::UPath({ prefix, directory, file })
+      Path::UPath({ prefix, directory, file, })
     }
   }
 }
@@ -62,11 +62,15 @@ pub fn PathBuilder::add_directory(
 ) -> Unit raise PathError {
   match self {
     WPathBuilder(_) as path => {
-      guard path.basename is None && path.extension is None
+      guard path.basename is None && path.extension is None else {
+        abort("Cannot add a directory after setting a filename")
+      }
       path.directory.push(PlatformPath::from(directory))
     }
     UPathBuilder(_) as path => {
-      guard path.basename is None && path.extension is None
+      guard path.basename is None && path.extension is None else {
+        abort("Cannot add a directory after setting a filename")
+      }
       path.directory.push(PlatformPath::from(directory))
     }
   }
