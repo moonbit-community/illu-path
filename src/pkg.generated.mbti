@@ -1,36 +1,44 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "illusory0x0/path"
 
+import {
+  "moonbitlang/core/json",
+}
+
 // Values
 
 // Errors
 pub(all) suberror PathError {
-  PathError(start~ : Int, message~ : String)
+  PathError(start~ : Int32, message~ : String)
 }
 pub impl Show for PathError
 
 // Types and methods
-type Directory[Component] derive(Eq, Hash, ToJson)
+#derive(Eq, Hash, @json.ToJson)
+type Directory[Component]
+#alias("_[_]")
+pub fn[T] Directory::at(Self[T], Int32) -> T
 pub fn[T] Directory::iter(Self[T]) -> Iter[T]
-pub fn[T] Directory::length(Self[T]) -> Int
+pub fn[T] Directory::length(Self[T]) -> Int32
 pub fn[A : PlatformPath] Directory::new(ArrayView[StringView]) -> Self[A] raise PathError
-pub fn[T] Directory::op_get(Self[T], Int) -> T
 #alias("_[_:_]")
-pub fn[T] Directory::sub(Self[T], start? : Int, end? : Int) -> ArrayView[T]
+pub fn[T] Directory::sub(Self[T], start? : Int32, end? : Int32) -> ArrayView[T]
 pub impl[A : IsString] Show for Directory[A]
 
+#derive(Eq, Hash, @json.ToJson)
 pub struct File[Component] {
   base : Component
   extension : Component?
-} derive(Eq, Hash, ToJson)
+}
 pub fn[A : IsString] File::extension(Self[A]) -> String?
 pub fn[A : PlatformPath] File::new(base~ : StringView, extension? : StringView) -> Self[A] raise PathError
 pub impl[A : IsString] Show for File[A]
 
+#derive(Eq, Hash, @json.ToJson)
 pub(all) enum Path {
   WPath(WinPath)
   UPath(UnixPath)
-} derive(Eq, Hash, ToJson)
+}
 pub fn Path::directory(Self) -> Directory[String]
 pub fn Path::file(Self) -> File[String]?
 pub fn Path::is_absolute(Self) -> Bool
@@ -66,11 +74,12 @@ pub(all) enum PathStyle {
 }
 pub impl Show for PathStyle
 
+#derive(Eq, Hash, @json.ToJson)
 pub struct UnixPath {
   prefix : UnixPrefix
   directory : Directory[UnixPathComponent]
   file : File[UnixPathComponent]?
-} derive(Eq, Hash, ToJson)
+}
 pub fn UnixPath::is_absolute(Self) -> Bool
 pub fn UnixPath::is_relative(Self) -> Bool
 pub fn UnixPath::is_root_path(Self) -> Bool
@@ -79,22 +88,25 @@ pub fn UnixPath::output(Self, &Logger, kind? : PathKind) -> Unit
 pub fn UnixPath::to_string(Self, kind? : PathKind) -> String
 pub impl Show for UnixPath
 
-type UnixPathComponent derive(Eq, Hash, ToJson)
+#derive(Eq, Hash, @json.ToJson)
+type UnixPathComponent
 pub impl IsString for UnixPathComponent
 pub impl PlatformPath for UnixPathComponent
 pub impl Show for UnixPathComponent
 
+#derive(Eq, Hash, @json.ToJson)
 pub(all) enum UnixPrefix {
   Root
   SlashSlash
   None
-} derive(Eq, Hash, ToJson)
+}
 
+#derive(Eq, Hash, @json.ToJson)
 pub struct WinPath {
   prefix : WinPrefix
   directory : Directory[WinPathComponent]
   file : File[WinPathComponent]?
-} derive(Eq, Hash, ToJson)
+}
 pub fn WinPath::is_absolute(Self) -> Bool
 pub fn WinPath::is_relative(Self) -> Bool
 pub fn WinPath::is_root_path(Self) -> Bool
@@ -103,11 +115,13 @@ pub fn WinPath::output(Self, &Logger, kind? : PathKind) -> Unit
 pub fn WinPath::to_string(Self, kind? : PathKind) -> String
 pub impl Show for WinPath
 
-type WinPathComponent derive(Eq, Hash, ToJson)
+#derive(Eq, Hash, @json.ToJson)
+type WinPathComponent
 pub impl IsString for WinPathComponent
 pub impl PlatformPath for WinPathComponent
 pub impl Show for WinPathComponent
 
+#derive(Eq, Hash, @json.ToJson)
 pub(all) enum WinPrefix {
   Root
   VerbatimSymlink(symlink~ : String)
@@ -118,7 +132,7 @@ pub(all) enum WinPrefix {
   UNC(hostname~ : String, shared_folder~ : String)
   VolumeLetter(Char)
   None
-} derive(Eq, Hash, ToJson)
+}
 pub impl Show for WinPrefix
 
 // Type aliases
@@ -136,4 +150,3 @@ pub impl IsString for String
 pub impl IsString for StringView
 
 trait PlatformPath
-
