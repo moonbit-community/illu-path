@@ -1,11 +1,13 @@
 ///|
-test "panic Ambiguous path" {
+#panic
+test "Ambiguous path" {
   let path = try! @path.Path::parse("file.txt")
   inspect(path, content="file.txt")
 }
 
 ///|
-test "panic verbatim can not use in relative path" {
+#panic
+test "verbatim can not use in relative path" {
   let path = try! @path.Path::parse("\\\\?\\\\file")
   inspect(path, content="\\\\?\\file")
   let path = try! @path.Path::parse("\\\\?\\\\file.txt")
